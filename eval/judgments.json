@@ -1,0 +1,254 @@
+{
+  "judgments": [
+    {
+      "queryId": "q1",
+      "relevantDocs": ["doc-001", "doc-002", "doc-015", "doc-042", "doc-078"],
+      "notes": "Documents about Lucene indexing performance optimization"
+    },
+    {
+      "queryId": "q2",
+      "relevantDocs": ["doc-003", "doc-004", "doc-018", "doc-055", "doc-089"],
+      "notes": "Documents covering BM25 similarity and ranking"
+    },
+    {
+      "queryId": "q3",
+      "relevantDocs": ["doc-005", "doc-006", "doc-021", "doc-063", "doc-091"],
+      "notes": "Full text search tutorials and guides"
+    },
+    {
+      "queryId": "q4",
+      "relevantDocs": ["doc-007", "doc-008", "doc-024", "doc-067", "doc-094"],
+      "notes": "Inverted index data structure explanations"
+    },
+    {
+      "queryId": "q5",
+      "relevantDocs": ["doc-009", "doc-010", "doc-027", "doc-071", "doc-097"],
+      "notes": "Query parser syntax and usage"
+    },
+    {
+      "queryId": "q6",
+      "relevantDocs": ["doc-011", "doc-012", "doc-030", "doc-075", "doc-100"],
+      "notes": "Analyzer tokenization and stemming"
+    },
+    {
+      "id": "q7",
+      "relevantDocs": ["doc-013", "doc-014", "doc-033", "doc-079", "doc-103"],
+      "notes": "Search relevance evaluation methods"
+    },
+    {
+      "queryId": "q8",
+      "relevantDocs": ["doc-015", "doc-016", "doc-036", "doc-082", "doc-106"],
+      "notes": "Document scoring explanations"
+    },
+    {
+      "queryId": "q9",
+      "relevantDocs": ["doc-017", "doc-018", "doc-039", "doc-085", "doc-109"],
+      "notes": "Faceted search implementation"
+    },
+    {
+      "queryId": "q10",
+      "relevantDocs": ["doc-019", "doc-020", "doc-042", "doc-088", "doc-112"],
+      "notes": "IndexWriter commit performance"
+    },
+    {
+      "queryId": "q11",
+      "relevantDocs": ["doc-021", "doc-022", "doc-045", "doc-091", "doc-115"],
+      "notes": "Lucene vs Elasticsearch comparison"
+    },
+    {
+      "queryId": "q12",
+      "relevantDocs": ["doc-023", "doc-024", "doc-048", "doc-094", "doc-118"],
+      "notes": "Near real-time search architecture"
+    },
+    {
+      "queryId": "q13",
+      "relevantDocs": ["doc-025", "doc-026", "doc-051", "doc-097", "doc-121"],
+      "notes": "Memory index performance characteristics"
+    },
+    {
+      "queryId": "q14",
+      "relevantDocs": ["doc-027", "doc-028", "doc-054", "doc-100", "doc-124"],
+      "notes": "Custom similarity implementations"
+    },
+    {
+      "queryId": "q15",
+      "relevantDocs": ["doc-029", "doc-030", "doc-057", "doc-103", "doc-127"],
+      "notes": "Highlighting search results"
+    },
+    {
+      "queryId": "q16",
+      "relevantDocs": ["doc-031", "doc-032", "doc-060", "doc-106", "doc-130"],
+      "notes": "Phrase query slop factor"
+    },
+    {
+      "queryId": "q17",
+      "relevantDocs": ["doc-033", "doc-034", "doc-063", "doc-109", "doc-133"],
+      "notes": "Fuzzy search and edit distance"
+    },
+    {
+      "queryId": "q18",
+      "relevantDocs": ["doc-035", "doc-036", "doc-066", "doc-112", "doc-136"],
+      "notes": "Wildcard query performance"
+    },
+    {
+      "queryId": "q19",
+      "relevantDocs": ["doc-037", "doc-038", "doc-069", "doc-115", "doc-139"],
+      "notes": "Boolean query optimization"
+    },
+    {
+      "queryId": "q20",
+      "relevantDocs": ["doc-039", "doc-040", "doc-072", "doc-118", "doc-142"],
+      "notes": "Sort by field value"
+    },
+    {
+      "queryId": "q21",
+      "relevantDocs": ["doc-041", "doc-042", "doc-075", "doc-121", "doc-145"],
+      "notes": "Lucene index segments"
+    },
+    {
+      "queryId": "q22",
+      "relevantDocs": ["doc-043", "doc-044", "doc-078", "doc-124", "doc-148"],
+      "notes": "Merge policy configuration"
+    },
+    {
+      "queryId": "q23",
+      "relevantDocs": ["doc-045", "doc-046", "doc-081", "doc-127", "doc-151"],
+      "notes": "Term vectors usage"
+    },
+    {
+      "queryId": "q24",
+      "relevantDocs": ["doc-047", "doc-048", "doc-084", "doc-130", "doc-154"],
+      "notes": "Document update vs delete patterns"
+    },
+    {
+      "queryId": "q25",
+      "relevantDocs": ["doc-049", "doc-050", "doc-087", "doc-133", "doc-157"],
+      "notes": "Per-field analyzer configuration"
+    },
+    {
+      "queryId": "q26",
+      "relevantDocs": ["doc-051", "doc-052", "doc-090", "doc-136", "doc-160"],
+      "notes": "Payload scoring functions"
+    },
+    {
+      "queryId": "q27",
+      "relevantDocs": ["doc-053", "doc-054", "doc-093", "doc-139", "doc-163"],
+      "notes": "Spatial search in Lucene"
+    },
+    {
+      "queryId": "q28",
+      "relevantDocs": ["doc-055", "doc-056", "doc-096", "doc-142", "doc-166"],
+      "notes": "Join query BlockJoin usage"
+    },
+    {
+      "queryId": "q29",
+      "relevantDocs": ["doc-057", "doc-058", "doc-099", "doc-145", "doc-169"],
+      "notes": "Index replication and backup"
+    },
+    {
+      "queryId": "q30",
+      "relevantDocs": ["doc-059", "doc-060", "doc-102", "doc-148", "doc-172"],
+      "notes": "Search latency optimization"
+    },
+    {
+      "queryId": "q31",
+      "relevantDocs": ["doc-061", "doc-062", "doc-105", "doc-151", "doc-175"],
+      "notes": "Synonym filter configuration"
+    },
+    {
+      "queryId": "q32",
+      "relevantDocs": ["doc-063", "doc-064", "doc-108", "doc-154", "doc-178"],
+      "notes": "Stop words removal"
+    },
+    {
+      "queryId": "q33",
+      "relevantDocs": ["doc-065", "doc-066", "doc-111", "doc-157", "doc-181"],
+      "notes": "N-gram tokenizer for autocomplete"
+    },
+    {
+      "queryId": "q34",
+      "relevantDocs": ["doc-067", "doc-068", "doc-114", "doc-160", "doc-184"],
+      "notes": "Payloads and term frequency"
+    },
+    {
+      "queryId": "q35",
+      "relevantDocs": ["doc-069", "doc-070", "doc-117", "doc-163", "doc-187"],
+      "notes": "Collation sorting Unicode"
+    },
+    {
+      "queryId": "q36",
+      "relevantDocs": ["doc-071", "doc-072", "doc-120", "doc-166", "doc-190"],
+      "notes": "Index sorting early termination"
+    },
+    {
+      "queryId": "q37",
+      "relevantDocs": ["doc-073", "doc-074", "doc-123", "doc-169", "doc-193"],
+      "notes": "KNN vector search in Lucene"
+    },
+    {
+      "queryId": "q38",
+      "relevantDocs": ["doc-075", "doc-076", "doc-126", "doc-172", "doc-196"],
+      "notes": "Hybrid search BM25 + vector"
+    },
+    {
+      "queryId": "q39",
+      "relevantDocs": ["doc-077", "doc-078", "doc-129", "doc-175", "doc-199"],
+      "notes": "Query rewrite optimization"
+    },
+    {
+      "queryId": "q40",
+      "relevantDocs": ["doc-079", "doc-080", "doc-132", "doc-178", "doc-202"],
+      "notes": "Lucene 9 new features"
+    },
+    {
+      "queryId": "q41",
+      "relevantDocs": ["doc-081", "doc-082", "doc-135", "doc-181", "doc-205"],
+      "notes": "Codecs and compression"
+    },
+    {
+      "queryId": "q42",
+      "relevantDocs": ["doc-083", "doc-084", "doc-138", "doc-184", "doc-208"],
+      "notes": "IndexWriter thread safety"
+    },
+    {
+      "queryId": "q43",
+      "relevantDocs": ["doc-085", "doc-086", "doc-141", "doc-187", "doc-211"],
+      "notes": "Directory implementations FSDirectory"
+    },
+    {
+      "queryId": "q44",
+      "relevantDocs": ["doc-087", "doc-088", "doc-144", "doc-190", "doc-214"],
+      "notes": "Index reader reopen"
+    },
+    {
+      "queryId": "q45",
+      "relevantDocs": ["doc-089", "doc-090", "doc-147", "doc-193", "doc-217"],
+      "notes": "SearcherManager lifecycle"
+    },
+    {
+      "queryId": "q46",
+      "relevantDocs": ["doc-091", "doc-092", "doc-150", "doc-196", "doc-220"],
+      "notes": "Query cache performance"
+    },
+    {
+      "queryId": "q47",
+      "relevantDocs": ["doc-093", "doc-094", "doc-153", "doc-199", "doc-223"],
+      "notes": "Document level security"
+    },
+    {
+      "queryId": "q48",
+      "relevantDocs": ["doc-095", "doc-096", "doc-156", "doc-202", "doc-226"],
+      "notes": "Index backup and restore"
+    },
+    {
+      "queryId": "q49",
+      "relevantDocs": ["doc-097", "doc-098", "doc-159", "doc-205", "doc-229"],
+      "notes": "Lucene memory management"
+    },
+    {
+      "queryId": "q50",
+      "relevantDocs": ["doc-099", "doc-100", "doc-162", "doc-208", "doc-232"],
+      "notes": "Custom query parser"
+    }
+  ]
+}

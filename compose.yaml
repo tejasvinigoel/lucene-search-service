@@ -1,0 +1,69 @@
+services:
+  search-service:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: lucene-search-service
+    ports:
+      - "8080:8080"
+    environment:
+      - LUCENE_INDEX_PATH=/app/data/index
+      - LUCENE_INDEX_CREATE_IF_MISSING=true
+      - SERVER_PORT=8080
+      - LOGGING_FILE_NAME=/app/logs/search-service.log
+      - JAVA_OPTS=-Xms512m -Xmx1g -XX:+UseG1GC -XX:MaxGCPauseMillis=100
+    volumes:
+      - lucene-index:/app/data/index
+      - lucene-logs:/app/logs
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/api/health"]
+      interval: 30s
+      timeout: 10s
+      start_period: 40s
+      retries: 3
+    restart: unless-stopped
+    deploy:
+      resources:
+        limits:
+          memory: 2G
+          cpus: '2'
+        reservations:
+          memory: 1G
+          cpus: '1'
+
+  # Optional: Prometheus for metrics scraping
+  prometheus:
+    image: prom/prometheus:v2.47.0
+    container_name: lucene-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus-data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--storage.tsdb.path=/prometheus'
+    profiles:
+      - monitoring
+    restart: unless-stopped
+
+  # Optional: Grafana for visualization
+  grafana:
+    image: grafana/grafana:10.1.0
+    container_name: lucene-grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    profiles:
+      - monitoring
+    restart: unless-stopped
+
+volumes:
+  lucene-index:
+  lucene-logs:
+  prometheus-data:
+  grafana-data:

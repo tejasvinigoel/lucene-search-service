@@ -1,0 +1,22 @@
+# Maven build output
+target/
+
+# Local Lucene index and application logs
+data/
+logs/
+*.log
+
+# Local environment files and secrets
+.env
+.env.*
+!.env.example
+
+# Local Java IDE files
+.idea/
+*.iml
+
+# macOS files
+.DS_Store
+
+# Personal resume in this project folder; do not publish with the code
+/tejasvini_goel_resume.tex
