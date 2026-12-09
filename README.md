@@ -244,12 +244,15 @@ mvn test jacoco:report
 
 ### Dataset
 
-- **Documents**: Up to 200 generated technical documents about Lucene/search
-- **Queries**: 50 representative search queries
-- **Judgments**: Relevant document IDs in `eval/judgments.json`
+- **Documents**: 200 deterministic, generated Lucene/search documents
+- **Queries**: 30 topic queries
+- **Judgments**: Documents whose generated title explicitly contains the query
+  topic, listed in `eval/judgments.json`
 
-The corpus is generated, not hand-authored. Review the query judgments against
-the corpus before describing them as human-reviewed evaluation data.
+This is a controlled title-retrieval fixture, not a human-reviewed relevance
+benchmark. It is intentionally useful for testing whether title boosting
+promotes exact topic matches; it does not measure semantic relevance or
+generalize to real search workloads.
 
 ### Evaluation Metrics
 
@@ -261,98 +264,87 @@ the corpus before describing them as human-reviewed evaluation data.
 ### Run Evaluation
 
 ```bash
-# Using the JAR
-java -jar target/lucene-search-service-1.0.0.jar --eval
+# Build once
+mvn clean package
 
-# Or with Maven (after building)
-mvn spring-boot:run -Dspring-boot.run.arguments=--eval
+# Create fresh indexes for both runs; these commands won't touch the demo index.
+EVAL_DIR=$(mktemp -d)
+java -jar target/lucene-search-service-1.0.0.jar --eval \
+  --spring.main.web-application-type=none \
+  --lucene.index.path="$EVAL_DIR/no-title-boost" \
+  --lucene.search.title-boost=0.0
+
+java -jar target/lucene-search-service-1.0.0.jar --eval \
+  --spring.main.web-application-type=none \
+  --lucene.index.path="$EVAL_DIR/title-boost-2x" \
+  --lucene.search.title-boost=2.0
 ```
 
-### Example Output Format
+The evaluation runner checks that every query has judgments and every judged
+document exists in the index. It fails instead of silently reporting partial or
+empty results.
 
-```
-==========================================
-RELEVANCE EVALUATION RESULTS
-==========================================
-Dataset: 50 queries, 50 judgments
-Evaluated: 50 queries
-------------------------------------------
-MRR (Mean Reciprocal Rank):    <measured value>
-Hit@1:                         <measured value>
-Hit@5:                         <measured value>
-Hit@10:                        <measured value>
-------------------------------------------
-Per-query details:
-------------------------------------------
-  q1: RR=<measured value> ...
-  ...
-==========================================
-```
+### Measured title-boost comparison
 
-The values previously shown here were illustrative and have not been verified
-as results from a completed evaluation run. Run the command above and replace
-the placeholders with the actual output before reporting relevance metrics.
+Same generated corpus and query/judgment files; only title boost changed:
 
-### Relevance Improvements Made
+| Title boost | MRR | Hit@1 | Hit@5 | Hit@10 |
+|---:|---:|---:|---:|---:|
+| 0x (baseline) | 0.9667 | 0.9333 | 1.0000 | 1.0000 |
+| 2x | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
 
-1. **Title Boosting**: Title field boosted 2x vs body field in MultiFieldQueryParser
-2. **BM25 Similarity**: Default Lucene 9+ BM25 with k1=1.2, b=0.75
-3. **Standard Analyzer**: Unicode segmentation, lowercasing, stopword removal
-
-> **Note**: This is a small, curated test set. Results don't generalize to real-world search workloads.
+On this title-explicit fixture, 2x title boosting increased MRR by 0.0333 and
+Hit@1 by 0.0667. This is a narrow controlled check of the title-weighting
+change—not evidence of a general search-quality gain. The judgments should be
+reviewed by people familiar with the corpus before broader relevance claims.
 
 ## Performance Benchmark
 
 ### Configuration
 
-- **Corpus**: 5,000 generated documents
+- **Corpus**: 500 generated documents (measured run)
 - **Queries**: 20 representative query patterns
 - **Threads**: 4 concurrent threads
-- **Duration**: 30 seconds (5s warmup)
-- **Hardware/runtime**: Record the machine and Java runtime used for each run
+- **Duration**: 10 seconds (2s warmup)
+- **Runtime**: Java 17.0.21.1, Mac OS X aarch64, 10 available processors, 16 GB RAM
+- **Measurement boundary**: Direct in-process `SearchService.search` calls;
+  excludes HTTP, Docker, and network overhead
 
 ### Run Benchmark
 
 ```bash
-# Using the JAR
+# Create a fresh index; this workload writes benchmark documents.
+BENCHMARK_DIR=$(mktemp -d)
 java -jar target/lucene-search-service-1.0.0.jar --benchmark \
-  --threads=4 --duration=30 --warmup=5 --corpus=5000
+  --spring.main.web-application-type=none \
+  --lucene.index.path="$BENCHMARK_DIR/index" \
+  --lucene.index.auto-populate=false \
+  --threads=4 --duration=10 --warmup=2 --corpus=500
 
 # Custom parameters
 java -jar target/lucene-search-service-1.0.0.jar -b -t 8 -d 60 -w 10 -c 10000
 ```
 
-### Example Output Format
+The benchmark uses a fixed-seed query selection, a concurrent start gate, nanosecond
+timing, and a warmup phase. Throughput counts all completed attempts (including
+errors); latency percentiles include both successes and errors. Indexing uses the
+service's per-document upsert/commit path, so the indexing rate is not a bulk-load
+rate.
 
-```
-==========================================
-PERFORMANCE BENCHMARK RESULTS
-==========================================
-Configuration:
-  Corpus size:     5000 documents
-  Threads:         4
-  Duration:        30 seconds
-  Queries:         20 unique queries
-------------------------------------------
-Results:
-  Total requests:  <measured value>
-  Total errors:    <measured value>
-  Throughput:      <measured value> req/sec
-------------------------------------------
-Latency (ms):
-  Min:             <measured value>
-  Avg:             <measured value>
-  P50:             <measured value>
-  P90:             <measured value>
-  P95:             <measured value>
-  P99:             <measured value>
-  Max:             <measured value>
-==========================================
-```
+### Observed run
 
-No benchmark results are claimed yet. Run the benchmark on the target machine
-and record its CPU, memory, OS, Java version, corpus size, and exact command
-before reporting throughput or latency. Results are observations, not promises.
+Using the command above on the runtime listed in Configuration:
+
+| Requests | Errors | Throughput | p50 | p95 | p99 |
+|---:|---:|---:|---:|---:|---:|
+| 139,614 | 0 | 13,961.12 req/s | 0.21 ms | 0.60 ms | 1.05 ms |
+
+The same run indexed 500 documents using the service's single-document commit
+path at 50.5 documents/sec (9.909 seconds total).
+
+These are observations from one local synthetic run, not an SLA or prediction
+for HTTP traffic, another machine, or a production corpus. Re-run and record
+the exact environment when comparing changes.
 
 ## Docker Deployment
 
@@ -421,6 +413,8 @@ lucene:
   index:
     path: ./data/index          # Index directory
     create-if-missing: true     # Auto-create index dir
+  search:
+    title-boost: 2.0             # Relative title field weight
 
 management:
   endpoints:
@@ -435,6 +429,7 @@ management:
 |----------|---------|-------------|
 | `LUCENE_INDEX_PATH` | `./data/index` | Index storage path |
 | `LUCENE_INDEX_CREATE_IF_MISSING` | `true` | Create index dir if missing |
+| `LUCENE_SEARCH_TITLE_BOOST` | `2.0` | Relative title field weight |
 | `SERVER_PORT` | `8080` | HTTP port |
 | `JAVA_OPTS` | `-Xms512m -Xmx1g ...` | JVM options |
 
@@ -454,15 +449,17 @@ lucene-search-service/
 │   │   │   ├── service/       # Business logic
 │   │   │   └── LuceneSearchApplication.java
 │   │   └── resources/
-│   │       └── application.yml
+│   │       ├── application.yml
+│   │       └── static/            # Browser search UI
 │   └── test/
 │       └── java/com/lucene/search/
 │           ├── SearchServiceTest.java
-│           └── api/SearchControllerTest.java
+│           ├── api/SearchControllerTest.java
+│           ├── benchmark/BenchmarkRunnerTest.java
+│           └── eval/EvaluationRunnerTest.java
 ├── eval/
-│   ├── queries.json           # 50 evaluation queries
+│   ├── queries.json           # 30 topic queries
 │   └── judgments.json         # Relevance judgments
-├── benchmark/                 # Benchmark scripts (future)
 ├── .github/workflows/ci.yml   # GitHub Actions CI
 ├── Dockerfile
 ├── compose.yaml
@@ -478,7 +475,7 @@ lucene-search-service/
 3. **No authentication/authorization**: Add Spring Security for production
 4. **No query cache**: Lucene's QueryCache not configured
 5. **Fixed analyzer**: StandardAnalyzer only; no per-field or language-specific analyzers
-6. **Small evaluation set**: 50 queries, 200 documents - not statistically significant
+6. **Synthetic evaluation set**: 30 title-topic queries over 200 generated documents; not human-reviewed or representative
 7. **No SLA guarantees**: Benchmark numbers are observations, not commitments
 8. **No backup/restore API**: Index backup requires filesystem-level operations
 

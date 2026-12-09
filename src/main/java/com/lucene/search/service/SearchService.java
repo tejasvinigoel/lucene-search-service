@@ -19,6 +19,7 @@ import org.apache.lucene.store.Directory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
@@ -45,6 +46,8 @@ public class SearchService {
     private final Directory directory;
     private final Analyzer analyzer;
     private final IndexWriter indexWriter;
+    @Value("${lucene.search.title-boost:2.0}")
+    private float titleBoost = 2.0f;
     private final ReadWriteLock rwLock = new ReentrantReadWriteLock();
     private volatile IndexReader indexReader;
     private volatile IndexSearcher indexSearcher;
@@ -149,7 +152,7 @@ public class SearchService {
         try {
             // QueryParser instances are mutable; use one per request for concurrent searches.
             Map<String, Float> boosts = new HashMap<>();
-            boosts.put(TITLE_FIELD, 2.0f);
+            boosts.put(TITLE_FIELD, titleBoost);
             boosts.put(BODY_FIELD, 1.0f);
             Query query = new MultiFieldQueryParser(
                     new String[]{TITLE_FIELD, BODY_FIELD}, analyzer, boosts).parse(request.getQ());

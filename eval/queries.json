@@ -1,204 +1,34 @@
 {
   "queries": [
-    {
-      "id": "q1",
-      "query": "lucene indexing performance"
-    },
-    {
-      "id": "q2",
-      "query": "bm25 similarity ranking"
-    },
-    {
-      "id": "q3",
-      "query": "full text search tutorial"
-    },
-    {
-      "id": "q4",
-      "query": "inverted index data structure"
-    },
-    {
-      "id": "q5",
-      "query": "query parser syntax"
-    },
-    {
-      "id": "q6",
-      "query": "analyzer tokenization stemming"
-    },
-    {
-      "id": "q7",
-      "query": "search relevance evaluation"
-    },
-    {
-      "id": "q8",
-      "query": "document scoring explained"
-    },
-    {
-      "id": "q9",
-      "query": "faceted search implementation"
-    },
-    {
-      "id": "q10",
-      "query": "indexwriter commit performance"
-    },
-    {
-      "id": "q11",
-      "query": "lucene vs elasticsearch"
-    },
-    {
-      "id": "q12",
-      "query": "near real time search"
-    },
-    {
-      "id": "q13",
-      "query": "memory index performance"
-    },
-    {
-      "id": "q14",
-      "query": "custom similarity lucene"
-    },
-    {
-      "id": "q15",
-      "query": "highlighting search results"
-    },
-    {
-      "id": "q16",
-      "query": "phrase query slop factor"
-    },
-    {
-      "id": "q17",
-      "query": "fuzzy search edit distance"
-    },
-    {
-      "id": "q18",
-      "query": "wildcard query performance"
-    },
-    {
-      "id": "q19",
-      "query": "boolean query optimization"
-    },
-    {
-      "id": "q20",
-      "query": "sort by field value"
-    },
-    {
-      "id": "q21",
-      "query": "lucene index segments"
-    },
-    {
-      "id": "q22",
-      "query": "merge policy configuration"
-    },
-    {
-      "id": "q23",
-      "query": "term vectors usage"
-    },
-    {
-      "id": "q24",
-      "query": "document update vs delete"
-    },
-    {
-      "id": "q25",
-      "query": "per field analyzer"
-    },
-    {
-      "id": "q26",
-      "query": "payload scoring function"
-    },
-    {
-      "id": "q27",
-      "query": "spatial search lucene"
-    },
-    {
-      "id": "q28",
-      "query": "join query blockjoin"
-    },
-    {
-      "id": "q29",
-      "query": "index replication backup"
-    },
-    {
-      "id": "q30",
-      "query": "search latency optimization"
-    },
-    {
-      "id": "q31",
-      "query": "synonym filter configuration"
-    },
-    {
-      "id": "q32",
-      "query": "stop words removal"
-    },
-    {
-      "id": "q33",
-      "query": "ngram tokenizer autocomplete"
-    },
-    {
-      "id": "q34",
-      "query": "payloads term frequency"
-    },
-    {
-      "id": "q35",
-      "query": "collation sorting unicode"
-    },
-    {
-      "id": "q36",
-      "query": "index sorting early termination"
-    },
-    {
-      "id": "q37",
-      "query": "knn vector search lucene"
-    },
-    {
-      "id": "q38",
-      "query": "hybrid search bm25 vector"
-    },
-    {
-      "id": "q39",
-      "query": "query rewrite optimization"
-    },
-    {
-      "id": "q40",
-      "query": "lucene 9 new features"
-    },
-    {
-      "id": "q41",
-      "query": "codecs compression"
-    },
-    {
-      "id": "q42",
-      "query": "indexwriter thread safety"
-    },
-    {
-      "id": "q43",
-      "query": "directory implementation fsdirectory"
-    },
-    {
-      "id": "q44",
-      "query": "index reader reopen"
-    },
-    {
-      "id": "q45",
-      "query": "searcher manager lifecycle"
-    },
-    {
-      "id": "q46",
-      "query": "query cache performance"
-    },
-    {
-      "id": "q47",
-      "query": "document level security"
-    },
-    {
-      "id": "q48",
-      "query": "index backup restore"
-    },
-    {
-      "id": "q49",
-      "query": "lucene memory management"
-    },
-    {
-      "id": "q50",
-      "query": "custom query parser"
-    }
+    { "id": "q01", "query": "lucene" },
+    { "id": "q02", "query": "elasticsearch" },
+    { "id": "q03", "query": "solr" },
+    { "id": "q04", "query": "indexing" },
+    { "id": "q05", "query": "ranking" },
+    { "id": "q06", "query": "vector search" },
+    { "id": "q07", "query": "hybrid search" },
+    { "id": "q08", "query": "analyzer" },
+    { "id": "q09", "query": "stemming" },
+    { "id": "q10", "query": "synonyms" },
+    { "id": "q11", "query": "query parser" },
+    { "id": "q12", "query": "inverted index" },
+    { "id": "q13", "query": "merge policy" },
+    { "id": "q14", "query": "codec" },
+    { "id": "q15", "query": "highlighting" },
+    { "id": "q16", "query": "faceting" },
+    { "id": "q17", "query": "spatial search" },
+    { "id": "q18", "query": "phrase query" },
+    { "id": "q19", "query": "fuzzy query" },
+    { "id": "q20", "query": "wildcard query" },
+    { "id": "q21", "query": "boolean query" },
+    { "id": "q22", "query": "sort" },
+    { "id": "q23", "query": "collation" },
+    { "id": "q24", "query": "knn" },
+    { "id": "q25", "query": "semantic search" },
+    { "id": "q26", "query": "query cache" },
+    { "id": "q27", "query": "index reader" },
+    { "id": "q28", "query": "index writer" },
+    { "id": "q29", "query": "thread safety" },
+    { "id": "q30", "query": "performance" }
   ]
 }

@@ -4,7 +4,6 @@ import com.lucene.search.model.Document;
 import org.springframework.stereotype.Component;
 
 import java.util.*;
-import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Generates test documents for evaluation and benchmarking.
@@ -13,7 +12,6 @@ import java.util.concurrent.ThreadLocalRandom;
 @Component
 public class TestDataGenerator {
     private static final long SEED = 42L;
-    private static final ThreadLocalRandom RANDOM = ThreadLocalRandom.current();
 
     // Technical topics for document generation
     private static final String[] TOPICS = {
@@ -151,7 +149,7 @@ public class TestDataGenerator {
      * Gets the predefined evaluation documents (first 100-300 from fixed corpus).
      */
     public static List<Document> getEvaluationCorpus() {
-        return generateCorpus(200); // ~200 documents for evaluation
+        return generateCorpus(200);
     }
 
     /**

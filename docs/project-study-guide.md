@@ -1,9 +1,8 @@
 # Lucene Search Service — Project Study Guide
 
 Use this guide to understand and explain the project in an interview. It describes
-the current implementation and calls out evidence that still needs to be measured
-or strengthened. Do not present example values from older README output as
-benchmark or relevance results.
+the current implementation and the measured synthetic benchmark/evaluation, while
+calling out where their results are limited and need stronger validation.
 
 ## Project summary
 
@@ -147,23 +146,27 @@ docker compose --profile monitoring down
 
 ## Tests and evaluation: what can be claimed
 
-The service and controller test suite was verified at **33 passing tests** in
+The full Maven suite was verified at **39 passing tests** in
 the current working copy. It covers core indexing, update/delete, search,
 filtering, pagination, API validation, snippets, persistence-related behavior,
 and concurrent searches. The persistence test does not restart a separate
 application process, so describe it as committed index visibility/reopen
 behavior, not a fully proven restart test.
 
-The repository includes 50 query strings and a judgment file, and an evaluation
-runner intended to report MRR and Hit@1/5/10. The corpus is generated (up to 200
-documents), not hand-authored. Treat judgments as a project evaluation fixture;
-do not call them human-reviewed unless they have actually been reviewed.
+The evaluation fixture uses 200 deterministic generated documents, 30 topic
+queries, and title-explicit synthetic judgments. In a controlled comparison,
+title boost 0x measured MRR 0.9667 / Hit@1 0.9333; title boost 2x measured MRR
+1.0000 / Hit@1 1.0000. Hit@5 and Hit@10 were 1.0000 in both runs. These scores
+only show that title boosting works on title-matched examples. The judgments
+are not human-reviewed and do not establish semantic search quality.
 
-The README's former MRR/Hit@K and throughput/P95 values were examples, not
-verified measurements. Run the evaluation and benchmark yourself before using
-numeric claims. Record the exact command, runtime, CPU/memory, and corpus size.
-The benchmark is local and synthetic; results are observations, not promises
-about real-world workloads.
+A separate 10-second, 4-thread benchmark used 500 generated documents and 20
+fixed-seed query patterns. It observed 13,961.12 direct in-process searches/sec,
+with p50 0.21 ms, p95 0.60 ms, p99 1.05 ms, and zero errors. The service's
+per-document commit path indexed at 50.5 documents/sec. Runtime: Java 17.0.21.1,
+macOS aarch64, 16 GB RAM. This excludes HTTP and Docker overhead and is one
+synthetic machine-specific observation, not an SLA or production prediction.
+The README records the exact commands and configuration.
 
 ## Interview-ready explanations
 
@@ -175,8 +178,9 @@ about real-world workloads.
 > Lucene behind a service layer, added validation and consistent API errors,
 > and used a read/write lock with committed index refreshes for concurrent
 > access. I also added health/metrics endpoints, Docker Compose monitoring, and
-> a 33-test service/API suite. It is a single-process local-index demo, and I
-> only report benchmark/relevance metrics after measuring them.
+> a 39-test suite. I measured a small direct-search benchmark and compared
+> title weighting on a synthetic title-relevance fixture; neither is a
+> production or general relevance claim.
 
 ### Two-minute version
 
@@ -197,8 +201,8 @@ about real-world workloads.
 > I added request validation, consistent error responses, logs with operation
 > IDs, health and metrics endpoints, and Docker Compose wiring for Prometheus
 > and Grafana. The tests exercise the main service and API paths, including
-> concurrency. The next evidence step is to run the relevance evaluation and
-> benchmark on a documented machine and report only those observed results.
+> concurrency. I also added a repeatable concurrent search benchmark and a
+> narrow title-boost comparison on a synthetic relevance fixture.
 > The scope is deliberately one local index in one process, not multi-tenant
 > isolation or distributed search.
 
@@ -216,9 +220,9 @@ not be interpreted as a calibrated probability of relevance.
 
 Titles are usually concise descriptions of a document's topic, so a title match
 can be a stronger relevance signal than a body match. The current implementation
-uses a 2x title boost. That is a heuristic configuration, not a measured
-improvement until the evaluation is run with a sound judgment set and compared
-against an unboosted baseline.
+uses a configurable 2x title boost. The synthetic title-explicit fixture
+measured a small improvement over no title contribution, but its judgments
+favor title matches by design; it does not prove a general relevance gain.
 
 ### How are tags filtered?
 
@@ -232,6 +236,12 @@ The service uses `FSDirectory` at a configurable local path and commits each
 write before refreshing its searcher. That supports persistence on disk, but
 the strongest proof would be an automated test that stops and recreates the
 application against the same directory and then retrieves the document.
+
+The application owns one long-lived `IndexWriter` and a current reader/searcher.
+For each upsert or delete, it commits the writer and refreshes the reader while
+holding the write lock; searches use the read lock. Lucene's default merge
+policy remains in effect; this project does not tune or claim segment-merging
+performance work.
 
 ### What does the lock protect?
 
@@ -255,29 +265,37 @@ that the service is down. Check Prometheus **Status → Targets** and `up` first
   data.
 - Small generated corpus and limited query judgments; not representative of
   real workloads.
-- Evaluation and benchmark numbers must be generated and independently checked
-  before they become resume claims.
+- Relevance judgments are synthetic and title-oriented; they need human review
+  before supporting broader relevance claims.
+- Benchmark measurements are one local direct-service run and exclude HTTP and
+  Docker overhead.
 - No provisioned Grafana dashboard; a data source and panels are configured
   manually.
 - Restart persistence deserves a dedicated process-restart test.
 
 ## Resume bullets
 
-Use these implementation claims now; add numeric performance/relevance metrics
-only after reproducing them:
+These are copy-ready, with measurements scoped to the synthetic local workload:
 
-- Built a Java 17/Spring Boot REST search service using Apache Lucene, with
-  BM25-ranked title/body retrieval, title boosting, tag filters, pagination,
-  snippets, and document upsert/delete operations.
-- Added local filesystem index persistence, request validation, consistent API
-  error handling, health and Prometheus metrics endpoints; verified with 33
-  passing service and API tests.
-- Built a lightweight browser UI served by Spring Boot for search, tag filtering,
-  pagination, and document create/update/delete workflows.
-- Packaged the single-process service with Docker Compose and added a monitoring
-  profile with Prometheus/Grafana for request, latency, and JVM metrics.
+- Engineered a Java/Spring Boot search service on Apache Lucene using
+  `StandardAnalyzer` and BM25; implemented title-boosted title/body retrieval,
+  exact tag filters, highlighting, and a persistent `FSDirectory` index.
+- Managed the `IndexWriter`/reader lifecycle with per-write commits, searcher
+  refreshes, and read/write locking; added concurrent search tests, API
+  validation, health checks, and Prometheus metrics (**39 automated tests
+  passing**).
+- Benchmarked a 500-document generated corpus with 4 concurrent threads:
+  **13,961 direct in-process searches/sec**, **p99 1.05 ms**, and 0 errors in a
+  10-second run; per-document commit indexing measured **50.5 documents/sec**.
+- Evaluated title boosting on 30 synthetic, title-oriented queries: MRR
+  **0.9667 → 1.0000** and Hit@1 **0.9333 → 1.0000** (0× vs 2× title boost).
+  These judgments are intentionally title-matched, not human-reviewed, and
+  don't establish general relevance quality.
+- Added a browser UI and Docker Compose packaging with optional Prometheus and
+  Grafana monitoring.
 
-Do not claim index-per-customer isolation, hand-authored documents,
-human-reviewed judgments, achieved MRR/Hit@K, throughput, P95 latency, Azure
-deployment, or production-scale/SLA ownership unless separately implemented and
-verified.
+Don't claim index-per-customer isolation, configured segment-merging
+optimizations, hand-authored documents, human-reviewed judgments, generalized
+MRR/Hit@K gains, production throughput or latency, Azure deployment, or
+production-scale/SLA ownership. Qualify benchmark numbers as one direct,
+in-process synthetic run that excludes HTTP and Docker overhead.

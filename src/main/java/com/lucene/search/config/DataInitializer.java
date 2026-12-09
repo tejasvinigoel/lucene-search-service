@@ -11,6 +11,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
+import java.io.IOException;
 import java.util.List;
 
 /**
@@ -43,30 +44,24 @@ public class DataInitializer implements CommandLineRunner {
             return;
         }
 
-        logger.info("Initializing index with evaluation corpus ({} documents)...", evalCorpusSize);
+        logger.info("Initializing index with generated evaluation corpus ({} documents)...", evalCorpusSize);
         long startTime = System.currentTimeMillis();
 
-        List<Document> corpus = testDataGenerator.getEvaluationCorpus();
-        // Limit to configured size
-        if (corpus.size() > evalCorpusSize) {
-            corpus = corpus.subList(0, evalCorpusSize);
-        }
+        List<Document> corpus = testDataGenerator.generateCorpus(evalCorpusSize);
 
         int indexed = 0;
-        int failed = 0;
 
         for (Document doc : corpus) {
             try {
                 searchService.upsertDocument(doc);
                 indexed++;
-            } catch (Exception e) {
-                logger.warn("Failed to index document {}: {}", doc.getId(), e.getMessage());
-                failed++;
+            } catch (IOException e) {
+                logger.error("Index initialization aborted while writing document {}", doc.getId(), e);
+                throw e;
             }
         }
 
         long elapsed = System.currentTimeMillis() - startTime;
-        logger.info("Index initialization complete: {} indexed, {} failed in {}ms",
-                indexed, failed, elapsed);
+        logger.info("Index initialization complete: {} indexed in {}ms", indexed, elapsed);
     }
 }

@@ -9,6 +9,8 @@ lucene:
   index:
     path: ./data/index
     create-if-missing: true
+  search:
+    title-boost: 2.0
 
 management:
   endpoints:

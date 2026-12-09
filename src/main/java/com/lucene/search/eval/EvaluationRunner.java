@@ -4,7 +4,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.lucene.search.model.SearchRequest;
 import com.lucene.search.model.SearchResponse;
 import com.lucene.search.service.SearchService;
-import com.lucene.search.service.TestDataGenerator;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,8 +20,7 @@ import java.util.stream.Collectors;
  * Runs relevance evaluation using the query set and judgments.
  * Computes MRR (Mean Reciprocal Rank) and Hit@K metrics.
  * 
- * Run with: java -cp target/lucene-search-service-1.0.0.jar com.lucene.search.eval.EvaluationRunner
- * Or as a Spring Boot command line runner with --eval flag
+ * Enable with the Spring Boot application argument --eval.
  */
 @Component
 @Order(2)
@@ -30,13 +28,11 @@ public class EvaluationRunner implements CommandLineRunner {
     private static final Logger logger = LoggerFactory.getLogger(EvaluationRunner.class);
 
     private final SearchService searchService;
-    private final TestDataGenerator testDataGenerator;
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     @Autowired
-    public EvaluationRunner(SearchService searchService, TestDataGenerator testDataGenerator) {
+    public EvaluationRunner(SearchService searchService) {
         this.searchService = searchService;
-        this.testDataGenerator = testDataGenerator;
     }
 
     @Override
@@ -56,23 +52,28 @@ public class EvaluationRunner implements CommandLineRunner {
         Map<String, Judgment> judgments = loadJudgments();
 
         if (queries.isEmpty() || judgments.isEmpty()) {
-            logger.error("No queries or judgments loaded. Check eval/queries.json and eval/judgments.json");
-            return;
+            throw new IllegalStateException(
+                    "No queries or judgments loaded. Check eval/queries.json and eval/judgments.json");
         }
 
         logger.info("Loaded {} queries and {} judgments", queries.size(), judgments.size());
 
         // Run evaluation
         EvaluationResults results = evaluate(queries, judgments);
+        int corpusSize = searchService.getIndexStats().getNumDocs();
+        int relevantDocumentLabels = judgments.values().stream()
+                .mapToInt(judgment -> judgment.getRelevantDocs().size())
+                .sum();
 
         // Print results
-        printResults(results);
+        printResults(results, corpusSize, relevantDocumentLabels);
 
         long elapsed = System.currentTimeMillis() - startTime;
         logger.info("Evaluation completed in {}ms", elapsed);
     }
 
     public EvaluationResults evaluate(List<Query> queries, Map<String, Judgment> judgments) {
+        validateEvaluationSet(queries, judgments);
         List<QueryResult> queryResults = new ArrayList<>();
         double totalRR = 0.0;
         int hitAt1 = 0;
@@ -82,11 +83,6 @@ public class EvaluationRunner implements CommandLineRunner {
 
         for (Query query : queries) {
             Judgment judgment = judgments.get(query.getId());
-            if (judgment == null || judgment.getRelevantDocs().isEmpty()) {
-                logger.debug("No judgment for query: {}", query.getId());
-                continue;
-            }
-
             evaluatedQueries++;
 
             // Execute search
@@ -95,9 +91,7 @@ public class EvaluationRunner implements CommandLineRunner {
             try {
                 response = searchService.search(request);
             } catch (Exception e) {
-                logger.warn("Search failed for query {}: {}", query.getId(), e.getMessage());
-                queryResults.add(new QueryResult(query.getId(), query.getQuery(), 0, 0, 0, 0.0));
-                continue;
+                throw new IllegalStateException("Search failed for evaluation query " + query.getId(), e);
             }
 
             // Calculate metrics for this query
@@ -135,11 +129,13 @@ public class EvaluationRunner implements CommandLineRunner {
                     resultIds.size(),
                     hit1 ? 1 : 0,
                     hit5 ? 1 : 0,
+                    hit10 ? 1 : 0,
                     rr
             ));
 
-            logger.debug("Query {}: RR={:.4f}, Hit@1={}, Hit@5={}, Hit@10={}, Results={}",
-                    query.getId(), rr, hit1 ? 1 : 0, hit5 ? 1 : 0, hit10 ? 1 : 0, resultIds.size());
+            logger.debug("Query {}: RR={}, Hit@1={}, Hit@5={}, Hit@10={}, Results={}",
+                    query.getId(), String.format(Locale.ROOT, "%.4f", rr),
+                    hit1 ? 1 : 0, hit5 ? 1 : 0, hit10 ? 1 : 0, resultIds.size());
         }
 
         double mrr = evaluatedQueries > 0 ? totalRR / evaluatedQueries : 0.0;
@@ -157,6 +153,48 @@ public class EvaluationRunner implements CommandLineRunner {
                 hitAt10Rate,
                 queryResults
         );
+    }
+
+    private void validateEvaluationSet(List<Query> queries, Map<String, Judgment> judgments) {
+        if (queries == null || queries.isEmpty() || judgments == null || judgments.isEmpty()) {
+            throw new IllegalArgumentException("Evaluation queries and judgments must both be non-empty");
+        }
+
+        Set<String> queryIds = new HashSet<>();
+        for (Query query : queries) {
+            if (query == null || query.getId() == null || query.getId().isBlank()
+                    || query.getQuery() == null || query.getQuery().isBlank()) {
+                throw new IllegalArgumentException("Every evaluation query needs a non-empty ID and query");
+            }
+            if (!queryIds.add(query.getId())) {
+                throw new IllegalArgumentException("Duplicate evaluation query ID: " + query.getId());
+            }
+
+            Judgment judgment = judgments.get(query.getId());
+            if (judgment == null || judgment.getRelevantDocs() == null || judgment.getRelevantDocs().isEmpty()) {
+                throw new IllegalArgumentException("Missing relevant-document judgments for query " + query.getId());
+            }
+
+            for (String documentId : judgment.getRelevantDocs()) {
+                if (documentId == null || documentId.isBlank()) {
+                    throw new IllegalArgumentException("Blank relevant document ID for query " + query.getId());
+                }
+                try {
+                    if (searchService.getDocument(documentId).isEmpty()) {
+                        throw new IllegalArgumentException("Judged document " + documentId
+                                + " for query " + query.getId() + " is not present in the index");
+                    }
+                } catch (IOException e) {
+                    throw new IllegalStateException("Unable to validate judged document " + documentId, e);
+                }
+            }
+        }
+
+        if (!queryIds.equals(judgments.keySet())) {
+            Set<String> unexpectedIds = new HashSet<>(judgments.keySet());
+            unexpectedIds.removeAll(queryIds);
+            throw new IllegalArgumentException("Judgments contain unknown query IDs: " + unexpectedIds);
+        }
     }
 
     private List<Query> loadQueries() throws IOException {
@@ -197,27 +235,33 @@ public class EvaluationRunner implements CommandLineRunner {
                 .collect(Collectors.toMap(Judgment::getQueryId, j -> j));
     }
 
-    private void printResults(EvaluationResults results) {
+    private void printResults(EvaluationResults results, int corpusSize, int relevantDocumentLabels) {
+        long hitAt1Count = results.getQueryResults().stream().filter(result -> result.getHitAt1() == 1).count();
+        long hitAt5Count = results.getQueryResults().stream().filter(result -> result.getHitAt5() == 1).count();
+        long hitAt10Count = results.getQueryResults().stream().filter(result -> result.getHitAt10() == 1).count();
         System.out.println("\n==========================================");
         System.out.println("RELEVANCE EVALUATION RESULTS");
         System.out.println("==========================================");
-        System.out.printf("Dataset: %d queries, %d judgments%n", results.getTotalQueries(), results.getTotalJudgments());
-        System.out.printf("Evaluated: %d queries%n", results.getEvaluatedQueries());
+        System.out.printf(Locale.ROOT,
+                "Dataset: %d documents, %d queries, %d query judgments, %d relevant document IDs%n",
+                corpusSize, results.getTotalQueries(), results.getTotalJudgments(), relevantDocumentLabels);
+        System.out.printf(Locale.ROOT, "Evaluated: %d queries%n", results.getEvaluatedQueries());
         System.out.println("------------------------------------------");
-        System.out.printf("MRR (Mean Reciprocal Rank):    %.4f%n", results.getMrr());
-        System.out.printf("Hit@1:                         %.4f (%d/%d)%n", 
-                results.getHitAt1(), (int)(results.getHitAt1() * results.getEvaluatedQueries()), results.getEvaluatedQueries());
-        System.out.printf("Hit@5:                         %.4f (%d/%d)%n", 
-                results.getHitAt5(), (int)(results.getHitAt5() * results.getEvaluatedQueries()), results.getEvaluatedQueries());
-        System.out.printf("Hit@10:                        %.4f (%d/%d)%n", 
-                results.getHitAt10(), (int)(results.getHitAt10() * results.getEvaluatedQueries()), results.getEvaluatedQueries());
+        System.out.printf(Locale.ROOT, "MRR (Mean Reciprocal Rank):    %.4f%n", results.getMrr());
+        System.out.printf(Locale.ROOT, "Hit@1:                         %.4f (%d/%d)%n",
+                results.getHitAt1(), hitAt1Count, results.getEvaluatedQueries());
+        System.out.printf(Locale.ROOT, "Hit@5:                         %.4f (%d/%d)%n",
+                results.getHitAt5(), hitAt5Count, results.getEvaluatedQueries());
+        System.out.printf(Locale.ROOT, "Hit@10:                        %.4f (%d/%d)%n",
+                results.getHitAt10(), hitAt10Count, results.getEvaluatedQueries());
         System.out.println("------------------------------------------");
         System.out.println("Per-query details:");
         System.out.println("------------------------------------------");
         
         for (QueryResult qr : results.getQueryResults()) {
-            System.out.printf("  %s: RR=%.4f Hit@1=%d Hit@5=%d Results=%d%n",
-                    qr.getQueryId(), qr.getReciprocalRank(), qr.getHitAt1(), qr.getHitAt5(), qr.getResultCount());
+            System.out.printf(Locale.ROOT, "  %s: RR=%.4f Hit@1=%d Hit@5=%d Hit@10=%d Results=%d%n",
+                    qr.getQueryId(), qr.getReciprocalRank(), qr.getHitAt1(),
+                    qr.getHitAt5(), qr.getHitAt10(), qr.getResultCount());
         }
         System.out.println("==========================================\n");
     }
@@ -262,14 +306,17 @@ public class EvaluationRunner implements CommandLineRunner {
         private int resultCount;
         private int hitAt1;
         private int hitAt5;
+        private int hitAt10;
         private double reciprocalRank;
 
-        public QueryResult(String queryId, String query, int resultCount, int hitAt1, int hitAt5, double reciprocalRank) {
+        public QueryResult(String queryId, String query, int resultCount, int hitAt1,
+                           int hitAt5, int hitAt10, double reciprocalRank) {
             this.queryId = queryId;
             this.query = query;
             this.resultCount = resultCount;
             this.hitAt1 = hitAt1;
             this.hitAt5 = hitAt5;
+            this.hitAt10 = hitAt10;
             this.reciprocalRank = reciprocalRank;
         }
 
@@ -278,6 +325,7 @@ public class EvaluationRunner implements CommandLineRunner {
         public int getResultCount() { return resultCount; }
         public int getHitAt1() { return hitAt1; }
         public int getHitAt5() { return hitAt5; }
+        public int getHitAt10() { return hitAt10; }
         public double getReciprocalRank() { return reciprocalRank; }
     }
 

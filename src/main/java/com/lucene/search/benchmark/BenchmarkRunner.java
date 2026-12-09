@@ -19,8 +19,7 @@ import java.util.stream.Collectors;
 /**
  * Runs performance benchmarks for search latency and throughput.
  * 
- * Run with: java -cp target/lucene-search-service-1.0.0.jar com.lucene.search.benchmark.BenchmarkRunner
- * Or as a Spring Boot command line runner with --benchmark flag
+ * Enable with the Spring Boot application argument --benchmark.
  */
 @Component
 @Order(3)
@@ -72,10 +71,10 @@ public class BenchmarkRunner implements CommandLineRunner {
         long startTime = System.currentTimeMillis();
 
         // Parse arguments
-        int numThreads = parseArg(args, "--threads", "-t", 4);
-        int durationSeconds = parseArg(args, "--duration", "-d", 30);
-        int warmupSeconds = parseArg(args, "--warmup", "-w", 5);
-        int corpusSize = parseArg(args, "--corpus", "-c", 5000);
+        int numThreads = parseArg(args, "--threads", "-t", 4, 1);
+        int durationSeconds = parseArg(args, "--duration", "-d", 30, 1);
+        int warmupSeconds = parseArg(args, "--warmup", "-w", 5, 0);
+        int corpusSize = parseArg(args, "--corpus", "-c", 5000, 1);
 
         // Build index with benchmark corpus if needed
         logger.info("Building benchmark corpus of {} documents...", corpusSize);
@@ -99,52 +98,53 @@ public class BenchmarkRunner implements CommandLineRunner {
     private void buildBenchmarkIndex(int corpusSize) throws Exception {
         List<com.lucene.search.model.Document> corpus = testDataGenerator.generateCorpus(corpusSize);
         
-        long indexStart = System.currentTimeMillis();
+        long indexStart = System.nanoTime();
         int success = 0;
         for (com.lucene.search.model.Document doc : corpus) {
-            try {
-                searchService.upsertDocument(doc);
-                success++;
-            } catch (Exception e) {
-                logger.warn("Failed to index {}: {}", doc.getId(), e.getMessage());
-            }
+            searchService.upsertDocument(doc);
+            success++;
         }
-        long indexTime = System.currentTimeMillis() - indexStart;
-        logger.info("Indexed {} documents in {}ms ({:.1f} docs/sec)", 
-                success, indexTime, success / (indexTime / 1000.0));
+        double indexTimeSeconds = (System.nanoTime() - indexStart) / 1_000_000_000.0;
+        System.out.printf(Locale.ROOT, "Indexing: %d documents in %.3f seconds (%.1f docs/sec)%n",
+                success, indexTimeSeconds, success / indexTimeSeconds);
     }
 
-    private BenchmarkResults runBenchmarkPhase(int durationSeconds, int numThreads, boolean isWarmup) {
+    private BenchmarkResults runBenchmarkPhase(int durationSeconds, int numThreads, boolean isWarmup)
+            throws InterruptedException {
         ExecutorService executor = Executors.newFixedThreadPool(numThreads);
         AtomicLong totalRequests = new AtomicLong(0);
         AtomicLong totalErrors = new AtomicLong(0);
         List<Long> latencies = Collections.synchronizedList(new ArrayList<>());
+        CountDownLatch ready = new CountDownLatch(numThreads);
+        CountDownLatch start = new CountDownLatch(1);
         CountDownLatch latch = new CountDownLatch(numThreads);
-
-        long endTime = System.currentTimeMillis() + (durationSeconds * 1000L);
+        AtomicLong benchmarkEndNanos = new AtomicLong();
 
         for (int i = 0; i < numThreads; i++) {
+            final int workerId = i;
             executor.submit(() -> {
-                Random rand = new Random();
+                Random rand = new Random(42L + workerId);
                 try {
-                    while (System.currentTimeMillis() < endTime) {
+                    ready.countDown();
+                    start.await();
+                    while (!Thread.currentThread().isInterrupted()
+                            && System.nanoTime() < benchmarkEndNanos.get()) {
                         String query = BENCHMARK_QUERIES[rand.nextInt(BENCHMARK_QUERIES.length)];
                         SearchRequest request = new SearchRequest(query, 1, 10, null);
-                        
-                        long reqStart = System.currentTimeMillis();
+
+                        long requestStart = System.nanoTime();
                         try {
                             SearchResponse response = searchService.search(request);
-                            long latency = System.currentTimeMillis() - reqStart;
-                            latencies.add(latency);
-                            totalRequests.incrementAndGet();
+                            if (response == null) {
+                                throw new IllegalStateException("Search returned a null response");
+                            }
                         } catch (Exception e) {
                             totalErrors.incrementAndGet();
-                            long latency = System.currentTimeMillis() - reqStart;
-                            latencies.add(latency);
+                            logger.debug("Benchmark search failed: {}", e.getMessage());
+                        } finally {
+                            latencies.add(System.nanoTime() - requestStart);
+                            totalRequests.incrementAndGet();
                         }
-                        
-                        // Small delay to prevent overwhelming
-                        Thread.sleep(1);
                     }
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
@@ -154,43 +154,47 @@ public class BenchmarkRunner implements CommandLineRunner {
             });
         }
 
+        long benchmarkStartNanos;
         try {
+            ready.await();
+            benchmarkStartNanos = System.nanoTime();
+            benchmarkEndNanos.set(benchmarkStartNanos + TimeUnit.SECONDS.toNanos(durationSeconds));
+            start.countDown();
             latch.await();
         } catch (InterruptedException e) {
+            executor.shutdownNow();
             Thread.currentThread().interrupt();
+            throw e;
         } finally {
             executor.shutdown();
-            try {
-                executor.awaitTermination(5, TimeUnit.SECONDS);
-            } catch (InterruptedException e) {
-                executor.shutdownNow();
-            }
         }
 
         if (isWarmup) {
             return null;
         }
 
-        return calculateResults(latencies, totalRequests.get(), totalErrors.get(), durationSeconds);
+        double elapsedSeconds = (System.nanoTime() - benchmarkStartNanos) / 1_000_000_000.0;
+        return calculateResults(latencies, totalRequests.get(), totalErrors.get(), elapsedSeconds);
     }
 
-    private BenchmarkResults calculateResults(List<Long> latencies, long totalRequests, long totalErrors, int durationSeconds) {
-        if (latencies.isEmpty()) {
+    static BenchmarkResults calculateResults(List<Long> latenciesNanos, long totalRequests,
+                                             long totalErrors, double elapsedSeconds) {
+        if (latenciesNanos.isEmpty()) {
             return new BenchmarkResults(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
         }
 
-        List<Long> sorted = latencies.stream().sorted().collect(Collectors.toList());
+        List<Long> sorted = latenciesNanos.stream().sorted().collect(Collectors.toList());
         int count = sorted.size();
 
-        double p50 = percentile(sorted, 50);
-        double p90 = percentile(sorted, 90);
-        double p95 = percentile(sorted, 95);
-        double p99 = percentile(sorted, 99);
-        double avg = sorted.stream().mapToLong(Long::longValue).average().orElse(0);
-        double max = sorted.get(count - 1);
-        double min = sorted.get(0);
+        double p50 = percentile(sorted, 50) / 1_000_000.0;
+        double p90 = percentile(sorted, 90) / 1_000_000.0;
+        double p95 = percentile(sorted, 95) / 1_000_000.0;
+        double p99 = percentile(sorted, 99) / 1_000_000.0;
+        double avg = sorted.stream().mapToLong(Long::longValue).average().orElse(0) / 1_000_000.0;
+        double max = sorted.get(count - 1) / 1_000_000.0;
+        double min = sorted.get(0) / 1_000_000.0;
 
-        double throughput = totalRequests / (double) durationSeconds;
+        double throughput = elapsedSeconds > 0 ? totalRequests / elapsedSeconds : 0;
         double errorRate = totalRequests > 0 ? (double) totalErrors / totalRequests : 0;
 
         return new BenchmarkResults(
@@ -199,24 +203,36 @@ public class BenchmarkRunner implements CommandLineRunner {
         );
     }
 
-    private double percentile(List<Long> sorted, double p) {
+    private static double percentile(List<Long> sorted, double p) {
         if (sorted.isEmpty()) return 0;
         int index = (int) Math.ceil(p / 100.0 * sorted.size()) - 1;
         index = Math.max(0, Math.min(index, sorted.size() - 1));
         return sorted.get(index);
     }
 
-    private int parseArg(String[] args, String longName, String shortName, int defaultValue) {
-        List<String> argList = Arrays.asList(args);
-        int longIdx = argList.indexOf(longName);
-        int shortIdx = argList.indexOf(shortName);
-        
-        int idx = (longIdx >= 0) ? longIdx : shortIdx;
-        if (idx >= 0 && idx + 1 < args.length) {
-            try {
-                return Integer.parseInt(args[idx + 1]);
-            } catch (NumberFormatException e) {
-                return defaultValue;
+    static int parseArg(String[] args, String longName, String shortName, int defaultValue, int minimum) {
+        for (int i = 0; i < args.length; i++) {
+            String argument = args[i];
+            String value = null;
+            if (argument.equals(longName) || argument.equals(shortName)) {
+                if (i + 1 >= args.length) {
+                    throw new IllegalArgumentException("Missing value for " + argument);
+                }
+                value = args[++i];
+            } else if (argument.startsWith(longName + "=")) {
+                value = argument.substring(longName.length() + 1);
+            }
+
+            if (value != null) {
+                try {
+                    int parsed = Integer.parseInt(value);
+                    if (parsed < minimum) {
+                        throw new IllegalArgumentException(longName + " must be at least " + minimum);
+                    }
+                    return parsed;
+                } catch (NumberFormatException e) {
+                    throw new IllegalArgumentException("Invalid integer for " + longName + ": " + value, e);
+                }
             }
         }
         return defaultValue;
@@ -226,25 +242,30 @@ public class BenchmarkRunner implements CommandLineRunner {
         System.out.println("\n==========================================");
         System.out.println("PERFORMANCE BENCHMARK RESULTS");
         System.out.println("==========================================");
-        System.out.printf("Configuration:%n");
-        System.out.printf("  Corpus size:     %d documents%n", corpusSize);
-        System.out.printf("  Threads:         %d%n", numThreads);
-        System.out.printf("  Duration:        %d seconds%n", durationSeconds);
-        System.out.printf("  Queries:         %d unique queries%n", BENCHMARK_QUERIES.length);
+        System.out.printf(Locale.ROOT, "Configuration:%n");
+        System.out.printf(Locale.ROOT, "  Corpus size:     %d documents%n", corpusSize);
+        System.out.printf(Locale.ROOT, "  Threads:         %d%n", numThreads);
+        System.out.printf(Locale.ROOT, "  Duration:        %d seconds%n", durationSeconds);
+        System.out.printf(Locale.ROOT, "  Queries:         %d unique queries%n", BENCHMARK_QUERIES.length);
+        System.out.printf(Locale.ROOT, "  Measurement:     direct in-process SearchService calls%n");
+        System.out.printf(Locale.ROOT, "  Runtime:         Java %s, %s %s, %d processors%n",
+                System.getProperty("java.version"), System.getProperty("os.name"),
+                System.getProperty("os.arch"), Runtime.getRuntime().availableProcessors());
         System.out.println("------------------------------------------");
-        System.out.printf("Results:%n");
-        System.out.printf("  Total requests:  %d%n", results.getTotalRequests());
-        System.out.printf("  Total errors:    %d (%.2f%%)%n", results.getTotalErrors(), results.getErrorRate() * 100);
-        System.out.printf("  Throughput:      %.2f req/sec%n", results.getThroughput());
+        System.out.printf(Locale.ROOT, "Results:%n");
+        System.out.printf(Locale.ROOT, "  Total requests:  %d%n", results.getTotalRequests());
+        System.out.printf(Locale.ROOT, "  Total errors:    %d (%.2f%%)%n",
+                results.getTotalErrors(), results.getErrorRate() * 100);
+        System.out.printf(Locale.ROOT, "  Throughput:      %.2f req/sec%n", results.getThroughput());
         System.out.println("------------------------------------------");
-        System.out.printf("Latency (ms):%n");
-        System.out.printf("  Min:             %.2f%n", results.getMin());
-        System.out.printf("  Avg:             %.2f%n", results.getAvg());
-        System.out.printf("  P50:             %.2f%n", results.getP50());
-        System.out.printf("  P90:             %.2f%n", results.getP90());
-        System.out.printf("  P95:             %.2f%n", results.getP95());
-        System.out.printf("  P99:             %.2f%n", results.getP99());
-        System.out.printf("  Max:             %.2f%n", results.getMax());
+        System.out.printf(Locale.ROOT, "Latency (ms):%n");
+        System.out.printf(Locale.ROOT, "  Min:             %.2f%n", results.getMin());
+        System.out.printf(Locale.ROOT, "  Avg:             %.2f%n", results.getAvg());
+        System.out.printf(Locale.ROOT, "  P50:             %.2f%n", results.getP50());
+        System.out.printf(Locale.ROOT, "  P90:             %.2f%n", results.getP90());
+        System.out.printf(Locale.ROOT, "  P95:             %.2f%n", results.getP95());
+        System.out.printf(Locale.ROOT, "  P99:             %.2f%n", results.getP99());
+        System.out.printf(Locale.ROOT, "  Max:             %.2f%n", results.getMax());
         System.out.println("==========================================\n");
     }
 
