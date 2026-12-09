@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f7fb">
+    <title>Lucene Search Service</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+    <a class="brand" href="/" aria-label="Lucene Search home">
+        <span class="brand-mark" aria-hidden="true">L</span>
+        <span>Lucene Search</span>
+    </a>
+    <span id="health-status" class="health-status" role="status">Checking index…</span>
+</header>
+
+<main class="page">
+    <section class="intro">
+        <p class="eyebrow">LOCAL DOCUMENT SEARCH</p>
+        <h1>Find the signal<br><span>in your documents.</span></h1>
+        <p class="intro-copy">Search a Lucene index with BM25 ranking, title boosting, tag filters, and highlighted matches.</p>
+    </section>
+
+    <section class="search-panel" aria-label="Search documents">
+        <form id="search-form">
+            <label class="sr-only" for="query">Search query</label>
+            <div class="search-row">
+                <input id="query" name="q" type="search" maxlength="1024" placeholder="Try “lucene indexing performance”" required>
+                <button class="button button-primary" type="submit">Search <span aria-hidden="true">→</span></button>
+            </div>
+            <div class="filter-row">
+                <label for="tags">Filter by tags <span>comma-separated</span></label>
+                <input id="tags" name="tags" type="text" placeholder="e.g. lucene, indexing">
+                <label for="page-size">Results</label>
+                <select id="page-size" name="pageSize">
+                    <option value="10" selected>10 per page</option>
+                    <option value="20">20 per page</option>
+                    <option value="50">50 per page</option>
+                </select>
+            </div>
+        </form>
+    </section>
+
+    <div class="content-grid">
+        <section class="results-section" aria-label="Search results">
+            <div class="results-heading">
+                <div>
+                    <h2>Results</h2>
+                    <p id="result-summary" class="muted" aria-live="polite">Enter a query to search the index.</p>
+                </div>
+                <span id="query-time" class="query-time"></span>
+            </div>
+            <div id="message" class="message" role="alert" hidden></div>
+            <div id="results" class="results-list" aria-live="polite"></div>
+            <nav id="pagination" class="pagination" aria-label="Search result pages" hidden>
+                <button id="previous-page" class="button button-secondary" type="button">← Previous</button>
+                <span id="page-label" class="muted"></span>
+                <button id="next-page" class="button button-secondary" type="button">Next →</button>
+            </nav>
+        </section>
+
+        <aside class="add-panel">
+            <div class="add-heading">
+                <span class="add-icon" aria-hidden="true">+</span>
+                <div>
+                    <h2>Add a document</h2>
+                    <p class="muted">Add or replace a document in the local index.</p>
+                </div>
+            </div>
+            <form id="document-form" class="document-form">
+                <label for="document-id">Document ID</label>
+                <input id="document-id" name="id" maxlength="256" placeholder="e.g. lucene-guide" required>
+
+                <label for="document-title">Title</label>
+                <input id="document-title" name="title" maxlength="512" placeholder="A clear document title" required>
+
+                <label for="document-body">Body</label>
+                <textarea id="document-body" name="body" rows="5" placeholder="Write the searchable document content…" required></textarea>
+
+                <label for="document-tags">Tags <span>comma-separated</span></label>
+                <input id="document-tags" name="tags" placeholder="lucene, search">
+
+                <button class="button button-dark" type="submit">Save to index <span aria-hidden="true">↗</span></button>
+                <p id="document-message" class="form-message" role="status" aria-live="polite"></p>
+            </form>
+        </aside>
+    </div>
+
+    <footer>
+        <span>Powered by Apache Lucene · BM25</span>
+        <a href="/api/health" target="_blank" rel="noreferrer">Index health <span aria-hidden="true">↗</span></a>
+    </footer>
+</main>
+</body>
+</html>

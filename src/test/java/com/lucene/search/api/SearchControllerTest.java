@@ -10,6 +10,7 @@ import java.util.List;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -368,5 +369,17 @@ class SearchControllerTest {
         assertThat(response.getResults()).hasSizeGreaterThanOrEqualTo(1);
         assertThat(response.getResults().get(0).getSnippet()).isNotNull();
         assertThat(response.getResults().get(0).getSnippet()).isNotEmpty();
+    }
+
+    @Test
+    @Order(21)
+    @DisplayName("Static search UI is included in the application resources")
+    void testSearchUiResource() throws Exception {
+        ClassPathResource ui = new ClassPathResource("static/index.html");
+        assertThat(ui.exists()).isTrue();
+        try (var content = ui.getInputStream()) {
+            assertThat(new String(content.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8))
+                    .contains("Lucene Search");
+        }
     }
 }

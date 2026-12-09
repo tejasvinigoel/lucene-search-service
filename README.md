@@ -65,9 +65,14 @@ docker compose --profile monitoring ps
 
 Open:
 
+- Search UI: [http://localhost:8080](http://localhost:8080)
 - Search service: [http://localhost:8080/api/health](http://localhost:8080/api/health)
 - Prometheus: [http://localhost:9090](http://localhost:9090)
 - Grafana: [http://localhost:3000](http://localhost:3000) (`admin` / `admin` initially)
+
+The built-in UI lets you search, filter by tags, page through BM25-ranked
+results, and add/replace or delete documents. It is served by Spring Boot from
+`src/main/resources/static/`; it has no separate frontend server or build step.
 
 Grafana requires a Prometheus data source configured with URL
 `http://prometheus:9090`. No dashboard is preloaded; see
@@ -116,6 +121,7 @@ java -jar target/lucene-search-service-1.0.0.jar
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
+| GET | `/` | Browser search UI |
 | POST | `/api/documents` | Add or replace a document |
 | DELETE | `/api/documents/{id}` | Delete document by ID |
 | GET | `/api/search?q=...` | Search with optional filters |

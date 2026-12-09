@@ -90,8 +90,10 @@ resource-safe searcher acquisition/release.
 
 ## API and operations
 
-Run the API locally or with Docker; the service has no HTML home page, so `/`
-returns 404 by design. Useful routes:
+Run the API locally or with Docker. The root path serves the static browser
+interface from Spring Boot. It calls the same REST API for searching, filtering,
+pagination, document upserts, and deletes; it has no separate frontend server or
+build pipeline. Useful routes:
 
 ```text
 GET    /api/health
@@ -101,6 +103,29 @@ DELETE /api/documents/{id}
 GET    /api/metrics
 GET    /actuator/prometheus
 ```
+
+The UI renders document content as text and only treats Lucene's `<B>` snippet
+markers as formatting, rather than inserting returned document fields as raw
+HTML.
+
+### Walk through the browser UI
+
+1. Open `http://localhost:8080/`. The badge shows whether the local index is
+   available and how many documents it contains.
+2. Search for `lucene indexing performance`. The result cards show matching
+   documents ordered by Lucene's BM25 score, plus a highlighted snippet and
+   tags. A score is a relative ranking signal for this query, not a probability.
+3. Enter a tag such as `lucene` in the tag filter to narrow the results, then
+   try another page size and use the page buttons to explore pagination.
+4. Add a document with a unique ID, title, body, and comma-separated tags.
+   Search for a phrase from its title or body to see it indexed. Saving another
+   document with the same ID replaces it.
+5. Use **Delete** on a result to remove it from the index. This changes the
+   persistent local index; the demo has no undo or authentication.
+
+This is a small browser client for learning and demonstration, not a separate
+search backend. Search and document actions call the same `/api/search` and
+`/api/documents` endpoints that can also be exercised with `curl`.
 
 In the monitoring Compose profile, Prometheus scrapes
 `http://search-service:8080/actuator/prometheus`. Grafana is started as a UI,
@@ -122,7 +147,7 @@ docker compose --profile monitoring down
 
 ## Tests and evaluation: what can be claimed
 
-The service and controller test suite was verified at **32 passing tests** in
+The service and controller test suite was verified at **33 passing tests** in
 the current working copy. It covers core indexing, update/delete, search,
 filtering, pagination, API validation, snippets, persistence-related behavior,
 and concurrent searches. The persistence test does not restart a separate
@@ -150,7 +175,7 @@ about real-world workloads.
 > Lucene behind a service layer, added validation and consistent API errors,
 > and used a read/write lock with committed index refreshes for concurrent
 > access. I also added health/metrics endpoints, Docker Compose monitoring, and
-> a 32-test service/API suite. It is a single-process local-index demo, and I
+> a 33-test service/API suite. It is a single-process local-index demo, and I
 > only report benchmark/relevance metrics after measuring them.
 
 ### Two-minute version
@@ -245,10 +270,12 @@ only after reproducing them:
   BM25-ranked title/body retrieval, title boosting, tag filters, pagination,
   snippets, and document upsert/delete operations.
 - Added local filesystem index persistence, request validation, consistent API
-  error handling, health and Prometheus metrics endpoints; verified with 32
+  error handling, health and Prometheus metrics endpoints; verified with 33
   passing service and API tests.
-- Packaged the single-process service with Docker Compose and added optional
-  Prometheus/Grafana monitoring for request, latency, and JVM metrics.
+- Built a lightweight browser UI served by Spring Boot for search, tag filtering,
+  pagination, and document create/update/delete workflows.
+- Packaged the single-process service with Docker Compose and added a monitoring
+  profile with Prometheus/Grafana for request, latency, and JVM metrics.
 
 Do not claim index-per-customer isolation, hand-authored documents,
 human-reviewed judgments, achieved MRR/Hit@K, throughput, P95 latency, Azure
